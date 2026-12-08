@@ -1,0 +1,47 @@
+# SyncModulesTUI - Blender
+
+Blender panels of [SyncModulesPython](https://github.com/paulviville/SyncModulesPython): the controls of each module, in the SyncModules tab of the 3D view sidebar ( N key ). Same role as the lil-gui SyncModulesTUI.
+
+Blender 4.2 or later ( tested with 5.3 ). Add this repository as a submodule at the root of a client, next to `SyncModulesPython`, with the client folder in `sys.path`.
+
+```python
+from SyncModulesTUI_Blender import GUIRegistry
+
+guiRegistry = GUIRegistry( modulesRegistry, viewsRegistry ) ### viewsRegistry: SyncModulesViews_Blender, optional
+guiRegistry.setActive( moduleUUID ) ### shows the controls of a module
+guiRegistry.delete( ) ### hides the panels
+```
+
+The Modules panel lists the modules and adds new ones, the Module panel shows the controls of the active one. Selecting an object of a view in Blender makes its module active. Every change is synced.
+
+## GUIs
+
+Every module: label, lock, select the Blender object, delete.
+
+| GUI | Controls |
+|---|---|
+| `GUICore` | nothing else |
+| `ScalarGUI` | value, slider from 0 to 1 |
+| `Vector3GUI` | x, y, z |
+| `TextGUI` | text, sent when validated |
+| `SwitchGUI` | checkbox |
+| `TriggerGUI` | trigger button, trigger count and last trigger time ( seen by this GUI ) |
+| `LineGUI` | origin, end |
+| `TransformGUI` | translation, rotation ( same Euler angles as the JS GUI ), scale |
+| `CameraGUI` | transform, fov, aspect, near, far |
+| `ObjectGUI` | transform, scene graph: parent, detach, children, delete with children |
+| `OPrimitiveGUI` | object, primitive, color with alpha |
+| `AmbientLightGUI`, `DirectionalLightGUI`, `PointLightGUI`, `SpotLightGUI` | object, color, intensity, and target / decay, distance / penumbra, angle |
+
+A module type without a GUI of its own uses the GUI of its closest parent type. Not done yet: avatar, note, text log, ping, audio, and the glb, image and audio imports.
+
+Values are those of the modules: Y up, relative to the parent. The range of a slider does not limit the typed values.
+
+## Writing a GUI
+
+1. extend `GUICore` or a child, set `type` to the module type;
+2. declare the Blender fields in `fields` ( name -> `bpy.props` function, with its options in a `partial` ), and for each one a property of the same name: the getter reads the module, the setter calls it with `sync=True`. Strings, booleans, enums with fixed items, floats and float vectors;
+3. extend `draw( layout )`, calling `super( ).draw( layout )` first, with `layout.prop( self.params, name )`, `self.button( layout, methodName, ... )` and `self.folder( layout, title )`;
+4. call `GUITypes.register( Class )` and import the file in `__init__.py`.
+
+The panels are redrawn when the active module changes. Restart Blender after changing a GUI: its fields are registered once.
