@@ -148,6 +148,40 @@ class GUICore:
 		button.value = value
 		button.tooltip = tooltip or text
 
+	def menuButton ( self, layout, action: str, text: str, icon: str="NONE", value: str="", tooltip: str="" ) -> None:
+		"""
+		Button opening a menu.
+
+		:param layout: bpy.types.UILayout
+		:param action: name of the method drawing the menu: function( layout, value )
+		:param text: text of the button, the current choice
+		:param icon: Blender icon
+		:param value: argument of the method
+		:param tooltip: text shown when hovering
+		"""
+		button = layout.operator( "syncmodules.gui_menu", text=text, icon=icon )
+		button.moduleUUID = self._module.UUID
+		button.action = action
+		button.value = value
+		button.tooltip = tooltip
+
+	def fileButton ( self, layout, action: str, text: str, extensions: tuple, icon: str="FILEBROWSER", tooltip: str="" ) -> None:
+		"""
+		Button opening the Blender file browser.
+
+		:param layout: bpy.types.UILayout
+		:param action: name of the method called with the chosen file path. A ValueError is shown to the user
+		:param text: text of the button
+		:param extensions: accepted extensions, ex: ( ".png", ".jpg" )
+		:param icon: Blender icon
+		:param tooltip: text shown when hovering, text if empty
+		"""
+		button = layout.operator( "syncmodules.gui_file", text=text, icon=icon )
+		button.moduleUUID = self._module.UUID
+		button.action = action
+		button.filter_glob = ";".join( f"*{ extension }" for extension in extensions )
+		button.tooltip = tooltip or text
+
 	@staticmethod
 	def redraw ( ) -> None:
 		"""

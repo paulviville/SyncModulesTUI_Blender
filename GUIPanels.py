@@ -82,6 +82,72 @@ class GUIAction ( bpy.types.Operator ):
 		return { "FINISHED" }
 
 
+class GUIMenu ( bpy.types.Operator ):
+	"""Menu of a SyncModules GUI"""
+
+	### calls a method of a GUI drawing a popup menu, see GUICore.menuButton
+	bl_idname = "syncmodules.gui_menu"
+	bl_label = "SyncModules"
+	bl_options = { "INTERNAL" }
+
+	moduleUUID: StringProperty( )
+	action: StringProperty( )
+	value: StringProperty( )
+	tooltip: StringProperty( )
+
+	@classmethod
+	def description ( cls, context, properties ) -> str:
+		return properties.tooltip
+
+	def invoke ( self, context, event ) -> set:
+		gui = _registry.getGUI( self.moduleUUID ) if _registry is not None else None
+		if gui is None:
+			return { "CANCELLED" }
+
+		draw = getattr( gui, self.action )
+		value = self.value
+		context.window_manager.popup_menu( lambda menu, context: draw( menu.layout, value ) )
+		return { "FINISHED" }
+
+	def execute ( self, context ) -> set:
+		return { "CANCELLED" }
+
+
+class GUIFile ( bpy.types.Operator ):
+	"""Choose a file"""
+
+	### calls a method of a GUI with a file chosen in the file browser, see GUICore.fileButton
+	bl_idname = "syncmodules.gui_file"
+	bl_label = "Import"
+	bl_options = { "INTERNAL" }
+
+	moduleUUID: StringProperty( options={ "HIDDEN" } )
+	action: StringProperty( options={ "HIDDEN" } )
+	tooltip: StringProperty( options={ "HIDDEN" } )
+	filepath: StringProperty( subtype="FILE_PATH" )
+	filter_glob: StringProperty( options={ "HIDDEN" } )
+
+	@classmethod
+	def description ( cls, context, properties ) -> str:
+		return properties.tooltip
+
+	def invoke ( self, context, event ) -> set:
+		context.window_manager.fileselect_add( self )
+		return { "RUNNING_MODAL" }
+
+	def execute ( self, context ) -> set:
+		gui = _registry.getGUI( self.moduleUUID ) if _registry is not None else None
+		if gui is None:
+			return { "CANCELLED" }
+
+		try:
+			getattr( gui, self.action )( self.filepath )
+		except ( OSError, ValueError ) as error:
+			self.report( { "ERROR" }, str( error ) )
+			return { "CANCELLED" }
+		return { "FINISHED" }
+
+
 class AddMenu ( bpy.types.Menu ):
 	"""Add a module"""
 
@@ -91,17 +157,6 @@ class AddMenu ( bpy.types.Menu ):
 	def draw ( self, context ) -> None:
 		if _registry is not None:
 			_registry.drawAddMenu( self.layout )
-
-
-class ParentMenu ( bpy.types.Menu ):
-	"""Move the module under another one"""
-
-	bl_idname = "SYNCMODULES_MT_parent"
-	bl_label = "Parent"
-
-	def draw ( self, context ) -> None:
-		if _registry is not None and hasattr( _registry.active, "drawParentMenu" ):
-			_registry.active.drawParentMenu( self.layout )
 
 
 class SidebarPanel:
@@ -132,7 +187,9 @@ class ModulesPanel ( SidebarPanel, bpy.types.Panel ):
 
 		windowManager = context.window_manager
 		self.layout.template_list( ModulesList.bl_idname, "", windowManager, "syncModulesItems", windowManager, "syncModulesIndex", rows=6 )
-		self.layout.menu( AddMenu.bl_idname, icon="ADD" )
+		row = self.layout.row( align=True )
+		row.menu( AddMenu.bl_idname, icon="ADD" )
+		_registry.drawImportButtons( row )
 
 
 class ModulePanel ( SidebarPanel, bpy.types.Panel ):
@@ -154,7 +211,7 @@ class ModulePanel ( SidebarPanel, bpy.types.Panel ):
 		_registry.active.draw( self.layout )
 
 
-_classes = [ ModuleItem, ModulesList, GUIAction, AddMenu, ParentMenu, ModulesPanel, ModulePanel ]
+_classes = [ ModuleItem, ModulesList, GUIAction, GUIMenu, GUIFile, AddMenu, ModulesPanel, ModulePanel ]
 
 
 def register ( ) -> None:

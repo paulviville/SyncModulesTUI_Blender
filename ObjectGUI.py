@@ -1,13 +1,15 @@
 from SyncModulesPython import ObjectModule
 from .GUITypes import GUITypes
 from .TransformGUI import TransformGUI
+from .Controllers.GLBImportController import GLBImportController
 from .utils import moduleName
 
 
 class ObjectGUI ( TransformGUI ):
 	"""
 	Transform, plus the "Scene graph" folder: parent choice ( root or another ObjectModule that is not a
-	descendant ), children, detach button and removal with all descendants. Every change is synced.
+	descendant ), children, detach button, glb import as children ( split into modules ) and removal with all
+	descendants. Every change is synced.
 	"""
 
 	type = ObjectModule.type
@@ -38,6 +40,12 @@ class ObjectGUI ( TransformGUI ):
 		"""
 		self.setParent( ObjectModule.rootUUID )
 
+	def importSplit ( self, path: str ) -> None:
+		"""
+		:param path: glb file, one module per visible node, under this module ( synced )
+		"""
+		GLBImportController( self.module.registry ).importSplit( path, parent=self.module )
+
 	def deleteTree ( self ) -> None:
 		"""
 		Removes the module and all its descendants ( synced ), the deepest ones first.
@@ -58,7 +66,7 @@ class ObjectGUI ( TransformGUI ):
 		atRoot = parentUUID == ObjectModule.rootUUID
 
 		row = folder.row( align=True )
-		row.menu( "SYNCMODULES_MT_parent", text="root" if atRoot else moduleName( registry.getModule( parentUUID ), parentUUID ), icon="FILE_PARENT" )
+		self.menuButton( row, "drawParentMenu", "root" if atRoot else moduleName( registry.getModule( parentUUID ), parentUUID ), icon="FILE_PARENT", tooltip="Parent of the module" )
 		if not atRoot:
 			self.button( row, "detach", icon="X", tooltip="Move the module to the root" )
 
@@ -68,13 +76,15 @@ class ObjectGUI ( TransformGUI ):
 		for UUID in children:
 			self.registry.button( column, "setActive", text=moduleName( registry.getModule( UUID ), UUID ), value=UUID, tooltip="Show this module" )
 
+		self.fileButton( folder, "importSplit", "import glb ( split )", GLBImportController.extensions, tooltip="Import a glb file under this module, one module per node" )
 		self.button( folder, "deleteTree", text="delete with children", icon="TRASH" )
 
-	def drawParentMenu ( self, layout ) -> None:
+	def drawParentMenu ( self, layout, value: str="" ) -> None:
 		"""
 		Root and every ObjectModule that is not this module or one of its descendants.
 
 		:param layout: bpy.types.UILayout of a menu
+		:param value: unused
 		"""
 		excluded = { self.module.UUID, *self._descendants( ) }
 
